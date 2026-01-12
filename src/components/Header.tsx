@@ -33,8 +33,7 @@ export default function Header() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
             <div className="text-center flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-0">
-              <span className="text-xs sm:text-sm font-semibold">Onja Resources App</span>
-              <span className="text-[10px] sm:text-xs text-blue-100 sm:ml-2">Offline enabled</span>
+                <span className="text-xs sm:text-sm font-semibold">Developer Resources App</span>
             </div>
           </div>
         </div>
