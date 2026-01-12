@@ -81,10 +81,11 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <InstallPrompt />
-      <Header />
-      <StreakTracker />
-      <ProgressDashboard />
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="flex flex-col min-h-screen bg-gray-50 dark:bg-gray-900">
+        <Header />
+        <StreakTracker />
+        <ProgressDashboard />
+        <div className="flex-1">
         <main className="container mx-auto px-4 py-8">
           <div className="mb-8">
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white mb-3">
@@ -103,6 +104,7 @@ export default function Home() {
             <ResourceList />
           </Suspense>
         </main>
+        </div>
       </div>
     </AuthProvider>
   );

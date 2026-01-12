@@ -51,8 +51,8 @@ export default function Toast({ message, type, onClose, duration = 4000 }: Toast
   };
 
   return (
-    <div className="fixed top-4 right-4 z-50 animate-slide-in">
-      <div className={`${styles[type]} rounded-lg shadow-2xl p-4 flex items-center gap-3 min-w-[320px] max-w-md`}>
+    <div className="fixed top-4 right-2 left-2 sm:left-auto sm:right-4 z-50 animate-slide-in">
+      <div className={`${styles[type]} rounded-lg shadow-2xl p-3 sm:p-4 flex items-center gap-2 sm:gap-3 w-full sm:min-w-[320px] sm:max-w-md`}>
         <div className="flex-shrink-0">
           {icons[type]}
         </div>
