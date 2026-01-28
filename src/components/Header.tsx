@@ -10,6 +10,7 @@ import Link from 'next/link';
 export default function Header() {
   const { user, loading } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
 
@@ -95,19 +96,33 @@ export default function Header() {
                   </span>
                 </button>
               ) : (
-                <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium cursor-pointer text-sm"
-                >
-                  Sign In
-                </button>
+                <div className="flex gap-2 sm:gap-4">
+                  <button
+                    onClick={() => {
+                      setAuthMode('signin');
+                      setShowAuthModal(true);
+                    }}
+                    className="px-3 sm:px-4 py-2 bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 border border-blue-600 dark:border-blue-400 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors font-medium cursor-pointer text-sm"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthMode('signup');
+                      setShowAuthModal(true);
+                    }}
+                    className="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium cursor-pointer text-sm"
+                  >
+                    Sign Up
+                  </button>
+                </div>
               )}
             </nav>
           </div>
         </div>
       </header>
 
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialMode={authMode} />
       <SubmitModal isOpen={showSubmitModal} onClose={() => setShowSubmitModal(false)} />
     </>
   );
