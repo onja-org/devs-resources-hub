@@ -272,7 +272,7 @@ export default function ResourceCard({ resource }: ResourceCardProps) {
     e.preventDefault();
     e.stopPropagation();
     
-    const url = `${window.location.origin}/?resourceId=${resource.id}`;
+    const url = `${window.location.origin}/resource/${resource.id}`;
     
     try {
       await navigator.clipboard.writeText(url);
