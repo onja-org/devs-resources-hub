@@ -243,7 +243,7 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
         await trackActivity('submitted', docRef.id);
 
         toast.success('Resource submitted successfully! +50 XP awarded 🎉');
-        
+
         // Reset form
         setFormData({
           title: '',
@@ -255,7 +255,7 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
         setSelectedSources([]);
         setTechSearchTerm('');
         setSourceSearchTerm('');
-        
+
         onClose();
       }
     } catch (error) {
@@ -510,9 +510,8 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
                   {showTechDropdown && filteredTech.length > 0 && (
                     <div
                       ref={techDropdownRef}
-                      className={`absolute z-50 w-full ${
-                        techDropdownDirection === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'
-                      } bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl overflow-y-auto`}
+                      className={`absolute z-50 w-full ${techDropdownDirection === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'
+                        } bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl overflow-y-auto`}
                       style={{ maxHeight: '400px' }}
                     >
                       {filteredTech.map((tech) => (
@@ -574,9 +573,8 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
                   {showSourceDropdown && filteredSources.length > 0 && (
                     <div
                       ref={sourceDropdownRef}
-                      className={`absolute z-50 w-full ${
-                        sourceDropdownDirection === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'
-                      } bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl overflow-y-auto`}
+                      className={`absolute z-50 w-full ${sourceDropdownDirection === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'
+                        } bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl overflow-y-auto`}
                       style={{ maxHeight: '400px' }}
                     >
                       {filteredSources.map((source) => (
@@ -597,14 +595,7 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
                 </p>
               </div>
 
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 px-6 py-2.5 bg-blue-600 text-white font-medium text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {isSubmitting ? (editMode ? 'Updating...' : 'Submitting...') : (editMode ? 'Update Resource' : 'Submit Resource')}
-                </button>
+              <div className="flex gap-3 pt-4 justify-end">
                 <button
                   type="button"
                   onClick={onClose}
@@ -612,6 +603,13 @@ export default function SubmitModal({ isOpen, onClose, editMode = false, existin
                   className="px-6 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium text-sm rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 disabled:opacity-50 transition-colors"
                 >
                   Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 bg-blue-600 text-white font-medium text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isSubmitting ? (editMode ? 'Updating...' : 'Submitting...') : (editMode ? 'Update Resource' : 'Submit Resource')}
                 </button>
               </div>
             </form>
