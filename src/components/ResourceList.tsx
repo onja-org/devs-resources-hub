@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Resource } from '@/types/resource';
@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 export default function ResourceList() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const resourceRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const [resources, setResources] = useState<Resource[]>([]);
   const [filteredResources, setFilteredResources] = useState<Resource[]>([]);
@@ -32,6 +33,155 @@ export default function ResourceList() {
   const techStacks = [...new Set(resources.flatMap(r => r.techStack))].sort();
   const sources = [...new Set(resources.map(r => r.source))].sort();
 
+  // Map activeTab values to URL-friendly names
+  const tabToUrlMap: { [key: string]: string } = {
+    'all': 'all',
+    'documentation': 'docs',
+    'tutorials': 'tutorials',
+    'tools': 'tools',
+    'articles': 'articles',
+    'community': 'community',
+    'javascript': 'javascript',
+    'react': 'react',
+    'typescript': 'typescript',
+    'python': 'python',
+    'ai': 'ai',
+    'favorites': 'favorites',
+    'recommended': 'recommended'
+  };
+
+  const urlToTabMap: { [key: string]: string } = Object.entries(tabToUrlMap).reduce(
+    (acc, [key, value]) => ({ ...acc, [value]: key }), {}
+  );
+
+  // Function to update URL with current filter state
+  const updateURL = (filters: {
+    tab?: string;
+    search?: string;
+    type?: string;
+    techStack?: string;
+    source?: string;
+    recommendation?: string;
+    sort?: string;
+    page?: number;
+  }) => {
+    try {
+      const currentParams = new URLSearchParams(searchParams.toString());
+
+      // Remove resourceId when applying filters (unless it's specifically being set)
+      if (!filters.hasOwnProperty('resourceId')) {
+        currentParams.delete('resourceId');
+      }
+
+      // Update or remove parameters based on filter values
+      if (filters.tab && filters.tab !== 'all') {
+        currentParams.set('tab', tabToUrlMap[filters.tab] || filters.tab);
+      } else {
+        currentParams.delete('tab');
+      }
+
+      if (filters.search && filters.search.trim()) {
+        currentParams.set('search', filters.search.trim());
+      } else {
+        currentParams.delete('search');
+      }
+
+      if (filters.type) {
+        currentParams.set('type', filters.type);
+      } else {
+        currentParams.delete('type');
+      }
+
+      if (filters.techStack) {
+        currentParams.set('techStack', filters.techStack);
+      } else {
+        currentParams.delete('techStack');
+      }
+
+      if (filters.source) {
+        currentParams.set('source', filters.source);
+      } else {
+        currentParams.delete('source');
+      }
+
+      if (filters.recommendation) {
+        currentParams.set('recommendation', filters.recommendation);
+      } else {
+        currentParams.delete('recommendation');
+      }
+
+      if (filters.sort && filters.sort !== 'newest') {
+        currentParams.set('sort', filters.sort);
+      } else {
+        currentParams.delete('sort');
+      }
+
+      if (filters.page && filters.page > 1) {
+        currentParams.set('page', filters.page.toString());
+      } else {
+        currentParams.delete('page');
+      }
+
+      // Create the new URL
+      const queryString = currentParams.toString();
+      const newUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
+
+      console.log('Updating URL to:', newUrl); // Debug log
+
+      // Update URL without refreshing the page
+      router.push(newUrl, { scroll: false });
+    } catch (error) {
+      console.error('Error updating URL:', error);
+    }
+  };
+
+  // Initialize filters from URL parameters
+  useEffect(() => {
+    const urlTab = searchParams.get('tab');
+    const urlSearch = searchParams.get('search');
+    const urlType = searchParams.get('type');
+    const urlTechStack = searchParams.get('techStack');
+    const urlSource = searchParams.get('source');
+    const urlRecommendation = searchParams.get('recommendation');
+    const urlSort = searchParams.get('sort');
+    const urlPage = searchParams.get('page');
+
+    if (urlTab && urlToTabMap[urlTab]) {
+      setActiveTab(urlToTabMap[urlTab]);
+    }
+
+    if (urlSearch) {
+      setSearchTerm(urlSearch);
+    }
+
+    if (urlType) {
+      setSelectedType(urlType);
+    }
+
+    if (urlTechStack) {
+      setSelectedTech(urlTechStack);
+    }
+
+    if (urlSource) {
+      setSelectedSource(urlSource);
+    }
+
+    if (urlRecommendation) {
+      setSelectedRecommendation(urlRecommendation);
+    }
+
+    if (urlSort && ['newest', 'oldest', 'most-helpful', 'least-helpful', 'most-viewed', 'most-completed'].includes(urlSort)) {
+      setSortBy(urlSort as any);
+    }
+
+    if (urlPage) {
+      const page = parseInt(urlPage, 10);
+      if (page > 0) {
+        setCurrentPage(page);
+      }
+    }
+  }, []); // Only run once on mount
+
   // Fetch resources
   useEffect(() => {
     async function fetchResources() {
@@ -39,12 +189,12 @@ export default function ResourceList() {
         const resourcesRef = collection(db, 'resources');
         // Fetch all resources to check if any exist
         const querySnapshot = await getDocs(resourcesRef);
-        
+
         const fetchedResources = querySnapshot.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
         })) as Resource[];
-        
+
         setResources(fetchedResources);
         setFilteredResources(fetchedResources);
         setError(null);
@@ -69,17 +219,17 @@ export default function ResourceList() {
         // Calculate which page the resource is on
         const resourcePage = Math.floor(resourceIndex / itemsPerPage) + 1;
         setCurrentPage(resourcePage);
-        
+
         // Highlight the resource
         setHighlightedResourceId(resourceId);
-        
+
         // Wait for the component to render and scroll to it
         setTimeout(() => {
           const element = resourceRefs.current[resourceId];
           if (element) {
             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
-          
+
           // Remove highlight after 3 seconds
           setTimeout(() => {
             setHighlightedResourceId(null);
@@ -133,15 +283,15 @@ export default function ResourceList() {
           filtered = filtered.filter(r => r.techStack.some(tech => tech.toLowerCase().includes('python')));
           break;
         case 'ai':
-          filtered = filtered.filter(r => 
-            r.title.toLowerCase().includes('ai') || 
+          filtered = filtered.filter(r =>
+            r.title.toLowerCase().includes('ai') ||
             r.description.toLowerCase().includes('ai') ||
-            r.title.toLowerCase().includes('artificial intelligence') || 
+            r.title.toLowerCase().includes('artificial intelligence') ||
             r.description.toLowerCase().includes('artificial intelligence') ||
-            r.title.toLowerCase().includes('machine learning') || 
+            r.title.toLowerCase().includes('machine learning') ||
             r.description.toLowerCase().includes('machine learning') ||
-            r.techStack.some(tech => 
-              tech.toLowerCase().includes('ai') || 
+            r.techStack.some(tech =>
+              tech.toLowerCase().includes('ai') ||
               tech.toLowerCase().includes('machine learning') ||
               tech.toLowerCase().includes('ml')
             )
@@ -199,7 +349,7 @@ export default function ResourceList() {
     }
 
     setFilteredResources(filtered);
-    setCurrentPage(1); // Reset to first page when filters change
+    // Don't automatically reset to page 1 here - let the handlers manage it
   }, [searchTerm, selectedType, selectedTech, selectedSource, selectedRecommendation, activeTab, resources, user, searchParams]);
 
   // Sort resources
@@ -233,16 +383,139 @@ export default function ResourceList() {
     setSelectedSource('');
     setSelectedRecommendation('');
     setActiveTab('all');
+    setSortBy('newest');
+    setCurrentPage(1);
+
+    // Update URL to clear all filters
+    updateURL({
+      tab: 'all',
+      search: '',
+      type: '',
+      techStack: '',
+      source: '',
+      recommendation: '',
+      sort: 'newest',
+      page: 1
+    });
   };
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
-    // Clear other filters when switching tabs
-    setSelectedType('');
-    setSelectedTech('');
-    setSelectedSource('');
-    setSelectedRecommendation('');
     setCurrentPage(1);
+
+    // Update URL - keep existing filters, only change the tab
+    updateURL({
+      tab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setCurrentPage(1);
+
+    // Update URL immediately for now (we can add debounce later if needed)
+    updateURL({
+      tab: activeTab,
+      search: value,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleTypeChange = (value: string) => {
+    setSelectedType(value);
+    setCurrentPage(1);
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: value,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleTechChange = (value: string) => {
+    setSelectedTech(value);
+    setCurrentPage(1);
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: value,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleSourceChange = (value: string) => {
+    setSelectedSource(value);
+    setCurrentPage(1);
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: value,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleRecommendationChange = (value: string) => {
+    setSelectedRecommendation(value);
+    setCurrentPage(1);
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: value,
+      sort: sortBy,
+      page: 1
+    });
+  };
+
+  const handleSortChange = (value: string) => {
+    setSortBy(value as any);
+    setCurrentPage(1);
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: value,
+      page: 1
+    });
   };
 
   // Pagination calculations
@@ -254,11 +527,35 @@ export default function ResourceList() {
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Update URL
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page
+    });
   };
 
   const handleItemsPerPageChange = (value: number) => {
     setItemsPerPage(value);
     setCurrentPage(1);
+
+    // Update URL (reset to page 1)
+    updateURL({
+      tab: activeTab,
+      search: searchTerm,
+      type: selectedType,
+      techStack: selectedTech,
+      source: selectedSource,
+      recommendation: selectedRecommendation,
+      sort: sortBy,
+      page: 1
+    });
   };
 
   const hasActiveFilters = searchTerm || selectedType || selectedTech || selectedSource || selectedRecommendation || activeTab !== 'all';
@@ -295,111 +592,100 @@ export default function ResourceList() {
         <div className="flex flex-wrap gap-1.5 bg-white dark:bg-gray-800 rounded-lg shadow-md p-3 border border-gray-200 dark:border-gray-700">
           <button
             onClick={() => handleTabChange('all')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'all'
+              ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             🌐 All
           </button>
           <button
             onClick={() => handleTabChange('documentation')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'documentation'
-                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'documentation'
+              ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             📚 Docs
           </button>
           <button
             onClick={() => handleTabChange('tutorials')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'tutorials'
-                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'tutorials'
+              ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             🎓 Tutorials
           </button>
           <button
             onClick={() => handleTabChange('tools')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'tools'
-                ? 'bg-gradient-to-r from-indigo-500 to-indigo-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'tools'
+              ? 'bg-gradient-to-r from-indigo-500 to-indigo-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             🛠️ Tools
           </button>
           <button
             onClick={() => handleTabChange('articles')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'articles'
-                ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'articles'
+              ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             📰 Articles
           </button>
           <button
             onClick={() => handleTabChange('community')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'community'
-                ? 'bg-gradient-to-r from-pink-500 to-pink-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'community'
+              ? 'bg-gradient-to-r from-pink-500 to-pink-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             👥 Community
           </button>
           <button
             onClick={() => handleTabChange('ai')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'ai'
-                ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'ai'
+              ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             🤖 AI
           </button>
           <button
             onClick={() => handleTabChange('javascript')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'javascript'
-                ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'javascript'
+              ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             ⚡ JS
           </button>
           <button
             onClick={() => handleTabChange('react')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'react'
-                ? 'bg-gradient-to-r from-cyan-500 to-cyan-600 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'react'
+              ? 'bg-gradient-to-r from-cyan-500 to-cyan-600 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             ⚛️ React
           </button>
           <button
             onClick={() => handleTabChange('typescript')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'typescript'
-                ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'typescript'
+              ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             📘 TS
           </button>
           <button
             onClick={() => handleTabChange('python')}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'python'
-                ? 'bg-gradient-to-r from-green-600 to-blue-500 text-white shadow-md'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
+            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'python'
+              ? 'bg-gradient-to-r from-green-600 to-blue-500 text-white shadow-md'
+              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
           >
             🐍 Python
           </button>
@@ -407,21 +693,19 @@ export default function ResourceList() {
             <>
               <button
                 onClick={() => handleTabChange('favorites')}
-                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-                  activeTab === 'favorites'
-                    ? 'bg-gradient-to-r from-red-500 to-red-600 text-white shadow-md'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
+                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'favorites'
+                  ? 'bg-gradient-to-r from-red-500 to-red-600 text-white shadow-md'
+                  : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                  }`}
               >
                 ❤️ Favorites
               </button>
               <button
                 onClick={() => handleTabChange('recommended')}
-                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${
-                  activeTab === 'recommended'
-                    ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-md'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
+                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all cursor-pointer ${activeTab === 'recommended'
+                  ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-md'
+                  : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                  }`}
               >
                 ⭐ Recommended
               </button>
@@ -467,7 +751,7 @@ export default function ResourceList() {
                 type="text"
                 placeholder="Search resources..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 className="w-full px-4 py-2 pl-10 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all text-sm"
               />
               <svg
@@ -496,7 +780,7 @@ export default function ResourceList() {
               </label>
               <select
                 value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
+                onChange={(e) => handleTypeChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all cursor-pointer"
               >
                 <option value="">📂 All Types</option>
@@ -514,7 +798,7 @@ export default function ResourceList() {
               </label>
               <select
                 value={selectedTech}
-                onChange={(e) => setSelectedTech(e.target.value)}
+                onChange={(e) => handleTechChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all cursor-pointer"
               >
                 <option value="">💻 All Tech</option>
@@ -532,7 +816,7 @@ export default function ResourceList() {
               </label>
               <select
                 value={selectedSource}
-                onChange={(e) => setSelectedSource(e.target.value)}
+                onChange={(e) => handleSourceChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all cursor-pointer"
               >
                 <option value="">🌐 All Sources</option>
@@ -550,7 +834,7 @@ export default function ResourceList() {
               </label>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => handleSortChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all cursor-pointer"
               >
                 <option value="newest">🕒 Newest First</option>
@@ -569,7 +853,7 @@ export default function ResourceList() {
                 </label>
                 <select
                   value={selectedRecommendation}
-                  onChange={(e) => setSelectedRecommendation(e.target.value)}
+                  onChange={(e) => handleRecommendationChange(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 dark:bg-gray-700 dark:text-white shadow-sm transition-all cursor-pointer"
                 >
                   <option value="">⭐ All Resources</option>
@@ -646,11 +930,10 @@ export default function ResourceList() {
               <div
                 key={resource.id}
                 ref={(el) => { resourceRefs.current[resource.id] = el; }}
-                className={`transition-all duration-500 h-full ${
-                  highlightedResourceId === resource.id 
-                    ? 'ring-4 ring-blue-500 ring-offset-4 dark:ring-offset-gray-900 rounded-xl' 
-                    : ''
-                }`}
+                className={`transition-all duration-500 h-full ${highlightedResourceId === resource.id
+                  ? 'ring-4 ring-blue-500 ring-offset-4 dark:ring-offset-gray-900 rounded-xl'
+                  : ''
+                  }`}
               >
                 <ResourceCard resource={resource} />
               </div>
@@ -668,7 +951,7 @@ export default function ResourceList() {
                 >
                   Previous
                 </button>
-                
+
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
                     // Show first page, last page, current page, and pages around current
@@ -681,11 +964,10 @@ export default function ResourceList() {
                         <button
                           key={page}
                           onClick={() => handlePageChange(page)}
-                          className={`px-3 py-2 rounded-lg transition-colors cursor-pointer ${
-                            currentPage === page
-                              ? 'bg-blue-600 text-white font-semibold'
-                              : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                          }`}
+                          className={`px-3 py-2 rounded-lg transition-colors cursor-pointer ${currentPage === page
+                            ? 'bg-blue-600 text-white font-semibold'
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                            }`}
                         >
                           {page}
                         </button>
