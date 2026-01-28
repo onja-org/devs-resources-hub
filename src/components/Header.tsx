@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import AuthModal from './AuthModal';
 import SubmitModal from './SubmitModal';
 import NotificationBell from './NotificationBell';
+import ProfileMenu from './ProfileMenu';
 import Link from 'next/link';
 
 export default function Header() {
@@ -83,17 +84,7 @@ export default function Header() {
               {loading ? (
                 <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
               ) : user ? (
-                <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="flex items-center gap-2 px-2 sm:px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors cursor-pointer"
-                >
-                  <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold text-sm">
-                    {user.email?.substring(0, 2).toUpperCase()}
-                  </div>
-                  <span className="text-sm text-gray-700 dark:text-gray-300 max-w-[60px] sm:max-w-[100px] truncate hidden xs:inline">
-                    {user.email}
-                  </span>
-                </button>
+                <ProfileMenu />
               ) : (
                 <button
                   onClick={() => setShowAuthModal(true)}
