@@ -4,10 +4,11 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
   updateProfile,
+  deleteUser,
   User,
   UserCredential,
 } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 // Sign up with email and password
@@ -49,4 +50,13 @@ export const signOut = async (): Promise<void> => {
 // Auth state observer
 export const onAuthStateChange = (callback: (user: User | null) => void) => {
   return onAuthStateChanged(auth, callback);
+};
+
+// Delete user account
+export const deleteAccount = async (user: User): Promise<void> => {
+  // Delete user document from Firestore
+  await deleteDoc(doc(db, 'users', user.uid));
+  
+  // Delete Firebase Auth user
+  await deleteUser(user);
 };

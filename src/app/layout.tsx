@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { UserProgressProvider } from "@/contexts/UserProgressContext";
 import { PWAInstaller } from "@/components/PWAInstaller";
@@ -295,11 +296,13 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <PWAInstaller />
-        <ToastProvider>
-          <UserProgressProvider>
-            {children}
-          </UserProgressProvider>
-        </ToastProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <UserProgressProvider>
+              {children}
+            </UserProgressProvider>
+          </ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );

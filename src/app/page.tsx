@@ -1,4 +1,3 @@
-import { AuthProvider } from '@/contexts/AuthContext';
 import ResourceList from '@/components/ResourceList';
 import Header from '@/components/Header';
 import ProgressDashboard from '@/components/ProgressDashboard';
@@ -75,7 +74,7 @@ export default function Home() {
   };
 
   return (
-    <AuthProvider>
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -106,6 +105,6 @@ export default function Home() {
         </main>
         </div>
       </div>
-    </AuthProvider>
+    </>
   );
 }
